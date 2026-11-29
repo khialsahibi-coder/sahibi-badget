@@ -1,71 +1,67 @@
-name: Build Budget App APK
-
 on:
   push:
-    branches: [ main ]
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write   # needed to attach the APK to a GitHub Release on tags
 
 jobs:
   build:
-    name: Build Android APK
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.10
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends \
-            git zip unzip autoconf automake libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
-            cmake libffi-dev libssl-dev build-essential ccache
-
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip setuptools wheel
-          pip install cython==0.29.36
-          pip install buildozer
-
-      - name: Cache Buildozer files
-        uses: actions/cache@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          path: |
-            ~/.buildozer
-            .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-${{ runner.os }}-
+          channel: stable
+          cache: true
 
-      - name: Check Java version
+      # The repo only holds lib/, assets/ and pubspec.yaml, so generate the
+      # Android project on the fly (existing files are not overwritten).
+      - name: Generate Android project
         run: |
-          java -version
-          echo "JAVA_HOME=$JAVA_HOME"
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.sahibi --project-name sahibi_budget .
+          fi
+          rm -f test/widget_test.dart
+          sed -i 's/android:label="[^"]*"/android:label="Sahibi Budget"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Build APK
-        run: buildozer -v android debug
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate launcher icons from assets/icon/icon.png
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build release APK
+        run: flutter build apk --release
 
       - name: Rename APK
-        run: |
-          ls -la bin/
-          mv bin/*.apk bin/SahibiBudget.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk SahibiBudget.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SahibiBudget-APK
-          path: bin/SahibiBudget.apk
-          if-no-files-found: error
+          name: SahibiBudget-apk
+          path: SahibiBudget.apk
+
+      - name: Attach APK to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: SahibiBudget.apk
