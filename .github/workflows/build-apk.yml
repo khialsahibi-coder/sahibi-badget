@@ -44,6 +44,7 @@ jobs:
 
       - name: Generate launcher icons from assets/icon/icon.png
         run: dart run flutter_launcher_icons
+    
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
