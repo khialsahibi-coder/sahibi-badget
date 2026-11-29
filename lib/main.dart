@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'shamsi.dart';
@@ -74,6 +73,42 @@ class Entry {
 }
 
 final _money = NumberFormat('#,##0.00');
+
+/// Material icons keyed by the original MDI-style names (keeps old data valid).
+const kIconMap = <String, IconData>{
+  'cart': Icons.shopping_cart,
+  'flash': Icons.bolt,
+  'water': Icons.water_drop,
+  'bus': Icons.directions_bus,
+  'gas-station': Icons.local_gas_station,
+  'home': Icons.home,
+  'wifi': Icons.wifi,
+  'cellphone': Icons.smartphone,
+  'medical-bag': Icons.medical_services,
+  'school': Icons.school,
+  'shopping': Icons.shopping_bag,
+  'movie': Icons.movie,
+  'silverware-fork-knife': Icons.restaurant,
+  'dots-horizontal': Icons.more_horiz,
+  'car': Icons.directions_car,
+  'coffee': Icons.local_cafe,
+  'gift': Icons.card_giftcard,
+  'heart': Icons.favorite,
+  'paw': Icons.pets,
+  'airplane': Icons.flight,
+  'book': Icons.menu_book,
+  'gamepad': Icons.sports_esports,
+  'dumbbell': Icons.fitness_center,
+  'tshirt-crew': Icons.checkroom,
+  'baby': Icons.child_care,
+  'tools': Icons.build,
+  'music': Icons.music_note,
+  'cash': Icons.payments,
+  'bank': Icons.account_balance,
+  'laptop': Icons.laptop,
+  'pill': Icons.medication,
+  'bike': Icons.pedal_bike,
+};
 
 /// Converts a stored ISO (Gregorian) date string to a Shamsi date string.
 String shamsiFromIso(String iso) {
@@ -174,8 +209,7 @@ class _MainScreenState extends State<MainScreen> {
 
   double get remaining => salary - entries.fold(0.0, (s, e) => s + e.amount);
 
-  IconData iconFor(String name) =>
-      MdiIcons.fromString(name) ?? MdiIcons.dotsHorizontal;
+  IconData iconFor(String name) => kIconMap[name] ?? Icons.more_horiz;
 
   // ----------------------------------------------------------------- dialogs
   Future<void> _showSalaryDialog() async {
@@ -243,34 +277,26 @@ class _MainScreenState extends State<MainScreen> {
                     labelText: 'Amount', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: categories.any((c) => c.name == category)
-                    ? category
-                    : null,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                    labelText: 'Category', border: OutlineInputBorder()),
-                items: [
-                  for (final c in categories)
-                    DropdownMenuItem(
-                      value: c.name,
-                      child: Row(children: [
-                        Icon(iconFor(c.icon), color: hexColor(c.color), size: 20),
-                        const SizedBox(width: 10),
-                        Text(c.name),
-                      ]),
-                    ),
-                  const DropdownMenuItem(
-                      value: '__new__', child: Text('+ New category')),
-                ],
-                onChanged: (v) async {
-                  if (v == '__new__') {
-                    final created = await _showCategoryDialog();
-                    if (created != null) setD(() => category = created);
-                  } else if (v != null) {
-                    setD(() => category = v);
-                  }
+              InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: () async {
+                  final v = await _pickCategory(ctx, category);
+                  if (v != null) setD(() => category = v);
                 },
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(),
+                      suffixIcon: Icon(Icons.arrow_drop_down)),
+                  child: Row(children: [
+                    Icon(iconFor(categoryInfo(category).icon),
+                        color: hexColor(categoryInfo(category).color),
+                        size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(category, overflow: TextOverflow.ellipsis)),
+                  ]),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -322,38 +348,95 @@ class _MainScreenState extends State<MainScreen> {
     _save();
   }
 
+  /// Bottom-sheet category picker. Returns the chosen (or newly created) name.
+  Future<String?> _pickCategory(BuildContext ctx, String current) {
+    return showModalBottomSheet<String>(
+      context: ctx,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.7),
+          child: ListView(shrinkWrap: true, children: [
+            for (final c in categories)
+              ListTile(
+                leading: Icon(iconFor(c.icon), color: hexColor(c.color)),
+                title: Text(c.name),
+                trailing: c.name == current
+                    ? const Icon(Icons.check, color: kAccent)
+                    : null,
+                onTap: () => Navigator.pop(sheetCtx, c.name),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add_circle_outline, color: kPrimary),
+              title: const Text('New category'),
+              onTap: () async {
+                final created = await _showCategoryDialog();
+                if (sheetCtx.mounted) Navigator.pop(sheetCtx, created);
+              },
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   /// Returns the name of the created category (or null if cancelled).
   Future<String?> _showCategoryDialog() async {
     final nameCtl = TextEditingController();
-    final iconCtl = TextEditingController(text: 'dots-horizontal');
+    var pickedIcon = 'dots-horizontal';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Category'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: nameCtl,
-            autofocus: true,
-            decoration: const InputDecoration(
-                labelText: 'Category name', border: OutlineInputBorder()),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('New Category'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: nameCtl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                    labelText: 'Category name', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 16),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Icon', style: TextStyle(color: kTextSecondary)),
+              ),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final e in kIconMap.entries)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setD(() => pickedIcon = e.key),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: pickedIcon == e.key
+                            ? kPrimary
+                            : kPrimary.withAlpha(20),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(e.value,
+                          size: 22,
+                          color: pickedIcon == e.key ? Colors.white : kPrimary),
+                    ),
+                  ),
+              ]),
+            ]),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: iconCtl,
-            decoration: const InputDecoration(
-                labelText: 'Icon name (e.g. cart, home, car)',
-                border: OutlineInputBorder()),
-          ),
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('CANCEL')),
-          FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: kAccent),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('ADD')),
-        ],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('CANCEL')),
+            FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: kAccent),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('ADD')),
+          ],
+        ),
       ),
     );
     final name = nameCtl.text.trim();
@@ -363,7 +446,7 @@ class _MainScreenState extends State<MainScreen> {
           .firstWhere((c) => c.name.toLowerCase() == name.toLowerCase())
           .name;
     }
-    final icon = iconCtl.text.trim().isEmpty ? 'dots-horizontal' : iconCtl.text.trim();
+    final icon = pickedIcon;
     setState(() => customCategories.add(Category(
         name, icon, kNewCategoryColors[customCategories.length % 6])));
     _save();
@@ -489,7 +572,7 @@ class _MainScreenState extends State<MainScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MONTHLY SALARY  路  ${ShamsiDate.now().formatMonth().toUpperCase()}',
+                  Text('MONTHLY SALARY  ·  ${ShamsiDate.now().formatMonth().toUpperCase()}',
                       style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 11,
@@ -558,7 +641,7 @@ class _MainScreenState extends State<MainScreen> {
   Widget _entryCard(int index, Entry e) {
     final cat = categoryInfo(e.category);
     final date = shamsiFromIso(e.date);
-    final sub = e.note.isNotEmpty ? '${e.note}   路   $date' : date;
+    final sub = e.note.isNotEmpty ? '${e.note}   ·   $date' : date;
     return Card(
       color: kCard,
       elevation: 1,
