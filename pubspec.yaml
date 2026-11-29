@@ -11,7 +11,6 @@ dependencies:
     sdk: flutter
   path_provider: ^2.1.4
   intl: ^0.19.0
-  material_design_icons_flutter: ^7.0.7296
 
 dev_dependencies:
   flutter_test:
@@ -28,7 +27,7 @@ flutter:
 #   dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
-  ios: false
+  ios: true
   image_path: "assets/icon/icon.png"
   adaptive_icon_background: "#0F6B5C"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
