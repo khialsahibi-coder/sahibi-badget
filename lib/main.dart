@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'shamsi.dart';
 
@@ -14,6 +16,7 @@ const kDanger = Color(0xFFE74C3C);
 const kBg = Color(0xFFF4F6F8);
 const kCard = Color(0xFFFFFFFF);
 const kTextSecondary = Color(0xFF7F8C8D);
+const kTrack = Color(0xFFE6EBF0);
 
 const kNewCategoryColors = [
   '#E74C3C', '#F39C12', '#3498DB', '#9B59B6', '#1ABC9C', '#FF5722',
@@ -22,78 +25,32 @@ const kNewCategoryColors = [
 Color hexColor(String hex) =>
     Color(int.parse('FF${hex.replaceFirst('#', '')}', radix: 16));
 
-class Category {
-  final String name;
-  final String icon;
-  final String color;
-  const Category(this.name, this.icon, this.color);
-
-  factory Category.fromJson(Map<String, dynamic> j) => Category(
-        j['name'] as String? ?? 'Other',
-        j['icon'] as String? ?? 'dots-horizontal',
-        j['color'] as String? ?? '#95A5A6',
-      );
-
-  Map<String, dynamic> toJson() => {'name': name, 'icon': icon, 'color': color};
-}
-
-const kDefaultCategories = [
-  Category('Groceries', 'cart', '#2ECC71'),
-  Category('Electric', 'flash', '#F39C12'),
-  Category('Water', 'water', '#3498DB'),
-  Category('Transport', 'bus', '#2980B9'),
-  Category('Fuel', 'gas-station', '#D35400'),
-  Category('Rent', 'home', '#8E44AD'),
-  Category('Internet', 'wifi', '#16A085'),
-  Category('Phone', 'cellphone', '#2C3E50'),
-  Category('Healthcare', 'medical-bag', '#E91E63'),
-  Category('Education', 'school', '#00BCD4'),
-  Category('Shopping', 'shopping', '#FF5722'),
-  Category('Entertainment', 'movie', '#9B59B6'),
-  Category('Dining', 'silverware-fork-knife', '#F1C40F'),
-  Category('Other', 'dots-horizontal', '#95A5A6'),
-];
-
-class Entry {
-  double amount;
-  String category;
-  String note;
-  String date;
-  Entry(this.amount, this.category, this.note, this.date);
-
-  factory Entry.fromJson(Map<String, dynamic> j) => Entry(
-        (j['amount'] as num?)?.toDouble() ?? 0,
-        j['category'] as String? ?? 'Other',
-        j['note'] as String? ?? '',
-        j['date'] as String? ?? '',
-      );
-
-  Map<String, dynamic> toJson() =>
-      {'amount': amount, 'category': category, 'note': note, 'date': date};
-}
-
 final _money = NumberFormat('#,##0.00');
+final _money0 = NumberFormat('#,##0');
+String money(double v) => _money.format(v);
+String money0(double v) => _money0.format(v);
 
-/// Material icons keyed by the original MDI-style names (keeps old data valid).
+/// Material icons keyed by MDI-style names (so saved data stays valid).
 const kIconMap = <String, IconData>{
-  'cart': Icons.shopping_cart,
-  'flash': Icons.bolt,
-  'water': Icons.water_drop,
-  'bus': Icons.directions_bus,
-  'gas-station': Icons.local_gas_station,
   'home': Icons.home,
-  'wifi': Icons.wifi,
-  'cellphone': Icons.smartphone,
+  'flash': Icons.bolt,
+  'account-group': Icons.groups,
+  'cart': Icons.shopping_cart,
   'medical-bag': Icons.medical_services,
-  'school': Icons.school,
-  'shopping': Icons.shopping_bag,
-  'movie': Icons.movie,
+  'heart': Icons.favorite,
+  'bus': Icons.directions_bus,
   'silverware-fork-knife': Icons.restaurant,
   'dots-horizontal': Icons.more_horiz,
+  'wifi': Icons.wifi,
+  'school': Icons.school,
+  'water': Icons.water_drop,
+  'gas-station': Icons.local_gas_station,
+  'cellphone': Icons.smartphone,
+  'shopping': Icons.shopping_bag,
+  'movie': Icons.movie,
   'car': Icons.directions_car,
   'coffee': Icons.local_cafe,
   'gift': Icons.card_giftcard,
-  'heart': Icons.favorite,
   'paw': Icons.pets,
   'airplane': Icons.flight,
   'book': Icons.menu_book,
@@ -110,7 +67,79 @@ const kIconMap = <String, IconData>{
   'bike': Icons.pedal_bike,
 };
 
-/// Converts a stored ISO (Gregorian) date string to a Shamsi date string.
+class Category {
+  final String name;
+  final String icon;
+  final String color;
+  const Category(this.name, this.icon, this.color);
+
+  factory Category.fromJson(Map<String, dynamic> j) => Category(
+        j['name'] as String? ?? 'Other',
+        j['icon'] as String? ?? 'dots-horizontal',
+        j['color'] as String? ?? '#95A5A6',
+      );
+
+  Map<String, dynamic> toJson() => {'name': name, 'icon': icon, 'color': color};
+}
+
+/// Default categories, in the order they appear on the dashboard.
+const kDefaultCategories = [
+  Category('Rent', 'home', '#8E44AD'),
+  Category('Services', 'flash', '#F39C12'),
+  Category('Guest', 'account-group', '#3498DB'),
+  Category('Grocery', 'cart', '#2ECC71'),
+  Category('Health', 'medical-bag', '#E91E63'),
+  Category('Sis', 'heart', '#E67E22'),
+  Category('Transport', 'bus', '#2980B9'),
+  Category('Office lunch', 'silverware-fork-knife', '#D35400'),
+  Category('Other', 'dots-horizontal', '#95A5A6'),
+  Category('Internet', 'wifi', '#16A085'),
+  Category('Son school fee', 'school', '#00ACC1'),
+];
+
+/// Monthly budgets that exist by default.
+const kDefaultBudgets = <String, double>{
+  'Rent': 10000,
+  'Services': 1500,
+  'Guest': 2000,
+  'Grocery': 5000,
+  'Health': 2000,
+  'Sis': 600,
+  'Transport': 1300,
+  'Office lunch': 1300,
+  'Other': 1000,
+  'Internet': 700,
+  'Son school fee': 1100,
+};
+
+/// Fixed monthly bills get a PAID button; the bar turns green when paid.
+const kFixedBills = {'Rent', 'Services', 'Internet', 'Son school fee'};
+
+class Entry {
+  double amount;
+  String category;
+  String note;
+  String date;
+  bool auto; // created by the PAID button
+  Entry(this.amount, this.category, this.note, this.date, {this.auto = false});
+
+  factory Entry.fromJson(Map<String, dynamic> j) => Entry(
+        (j['amount'] as num?)?.toDouble() ?? 0,
+        j['category'] as String? ?? 'Other',
+        j['note'] as String? ?? '',
+        j['date'] as String? ?? '',
+        auto: j['auto'] as bool? ?? false,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'amount': amount,
+        'category': category,
+        'note': note,
+        'date': date,
+        if (auto) 'auto': true,
+      };
+}
+
 String shamsiFromIso(String iso) {
   final d = DateTime.tryParse(iso);
   return d == null ? '' : ShamsiDate.fromDateTime(d).format();
@@ -152,8 +181,15 @@ class _MainScreenState extends State<MainScreen> {
   double salary = 0;
   List<Entry> entries = [];
   List<Category> customCategories = [];
+  Map<String, double> budgets = Map.of(kDefaultBudgets);
   String categoryFilter = 'All';
+  late ShamsiDate viewMonth = _monthOf(DateTime.now());
   bool loaded = false;
+
+  ShamsiDate _monthOf(DateTime d) {
+    final s = ShamsiDate.fromDateTime(d);
+    return ShamsiDate(s.year, s.month, 1);
+  }
 
   @override
   void initState() {
@@ -167,18 +203,35 @@ class _MainScreenState extends State<MainScreen> {
     return File('${dir.path}/budget_data.json');
   }
 
+  Map<String, dynamic> _toJson() => {
+        'app': 'SahibiBudget',
+        'version': 2,
+        'created': DateTime.now().toIso8601String(),
+        'salary': salary,
+        'entries': entries.map((e) => e.toJson()).toList(),
+        'custom_categories': customCategories.map((c) => c.toJson()).toList(),
+        'budgets': budgets,
+      };
+
+  void _applyJson(Map<String, dynamic> j) {
+    salary = (j['salary'] as num?)?.toDouble() ?? 0;
+    entries = ((j['entries'] as List?) ?? [])
+        .map((e) => Entry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    customCategories = ((j['custom_categories'] as List?) ?? [])
+        .map((e) => Category.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    final b = j['budgets'];
+    budgets = b is Map
+        ? b.map((k, v) => MapEntry(k as String, (v as num).toDouble()))
+        : Map.of(kDefaultBudgets);
+  }
+
   Future<void> _load() async {
     try {
       final f = await _file();
       if (await f.exists()) {
-        final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        salary = (j['salary'] as num?)?.toDouble() ?? 0;
-        entries = ((j['entries'] as List?) ?? [])
-            .map((e) => Entry.fromJson(Map<String, dynamic>.from(e)))
-            .toList();
-        customCategories = ((j['custom_categories'] as List?) ?? [])
-            .map((e) => Category.fromJson(Map<String, dynamic>.from(e)))
-            .toList();
+        _applyJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
       }
     } catch (_) {}
     if (mounted) setState(() => loaded = true);
@@ -187,11 +240,7 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _save() async {
     try {
       final f = await _file();
-      await f.writeAsString(jsonEncode({
-        'salary': salary,
-        'entries': entries.map((e) => e.toJson()).toList(),
-        'custom_categories': customCategories.map((c) => c.toJson()).toList(),
-      }));
+      await f.writeAsString(jsonEncode(_toJson()));
     } catch (_) {}
   }
 
@@ -203,39 +252,95 @@ class _MainScreenState extends State<MainScreen> {
         orElse: () => const Category('Other', 'dots-horizontal', '#95A5A6'),
       );
 
-  double get totalSpent => entries
-      .where((e) => categoryFilter == 'All' || e.category == categoryFilter)
+  IconData iconFor(String name) => kIconMap[name] ?? Icons.more_horiz;
+
+  ShamsiDate get today => ShamsiDate.now();
+  bool get isCurrentMonth =>
+      viewMonth.year == today.year && viewMonth.month == today.month;
+
+  bool _inView(Entry e) {
+    final d = DateTime.tryParse(e.date);
+    if (d == null) return false;
+    final s = ShamsiDate.fromDateTime(d);
+    return s.year == viewMonth.year && s.month == viewMonth.month;
+  }
+
+  List<Entry> get monthEntries => entries.where(_inView).toList();
+
+  double spentIn(String cat) => monthEntries
+      .where((e) => e.category == cat)
       .fold(0.0, (s, e) => s + e.amount);
 
-  double get remaining => salary - entries.fold(0.0, (s, e) => s + e.amount);
+  double get monthSpent => monthEntries.fold(0.0, (s, e) => s + e.amount);
+  double get remaining => salary - monthSpent;
 
-  IconData iconFor(String name) => kIconMap[name] ?? Icons.more_horiz;
+  double get unpaidBills => kFixedBills.fold(0.0, (s, n) {
+        final b = budgets[n] ?? 0;
+        return s + (b > 0 ? (b - spentIn(n)).clamp(0.0, b) : 0);
+      });
+
+  int get daysLeft =>
+      ShamsiDate.daysInMonth(viewMonth.year, viewMonth.month) - today.day + 1;
+
+  void _shiftMonth(int delta) {
+    var y = viewMonth.year;
+    var m = viewMonth.month + delta;
+    if (m < 1) {
+      m = 12;
+      y--;
+    }
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+    setState(() {
+      viewMonth = ShamsiDate(y, m, 1);
+      categoryFilter = 'All';
+    });
+  }
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  // ----------------------------------------------------------- paid button
+  void _togglePaid(String cat) {
+    final budget = budgets[cat] ?? 0;
+    final spent = spentIn(cat);
+    if (spent >= budget) {
+      final autos =
+          monthEntries.where((e) => e.category == cat && e.auto).toList();
+      if (autos.isEmpty) {
+        _toast('$cat was paid with your own entries. Delete them to undo.');
+        return;
+      }
+      setState(() => entries.removeWhere((e) => autos.contains(e)));
+    } else {
+      setState(() => entries.add(Entry(budget - spent, cat, 'Paid',
+          DateTime.now().toIso8601String(),
+          auto: true)));
+    }
+    _save();
+  }
 
   // ----------------------------------------------------------------- dialogs
   Future<void> _showSalaryDialog() async {
     final salaryCtl =
         TextEditingController(text: salary > 0 ? salary.toStringAsFixed(2) : '');
-    final noteCtl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Set Monthly Salary'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: salaryCtl,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-                labelText: 'Monthly salary amount',
-                border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: noteCtl,
-            decoration: const InputDecoration(
-                labelText: 'Note (optional)', border: OutlineInputBorder()),
-          ),
-        ]),
+        content: TextField(
+          controller: salaryCtl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+              labelText: 'Monthly salary amount', border: OutlineInputBorder()),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -253,13 +358,13 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Future<void> _showExpenseDialog([int? index]) async {
+  Future<void> _showExpenseDialog({int? index, String? preset}) async {
     final editing = index != null && index >= 0 && index < entries.length;
     final e = editing ? entries[index] : null;
     final amountCtl = TextEditingController(
         text: e != null ? e.amount.toStringAsFixed(2) : '');
     final noteCtl = TextEditingController(text: e?.note ?? '');
-    String category = e?.category ?? 'Groceries';
+    String category = e?.category ?? preset ?? 'Grocery';
 
     final ok = await showDialog<bool>(
       context: context,
@@ -339,7 +444,8 @@ class _MainScreenState extends State<MainScreen> {
         e!
           ..amount = amount
           ..category = cat
-          ..note = noteCtl.text.trim();
+          ..note = noteCtl.text.trim()
+          ..auto = false;
       } else {
         entries.add(Entry(
             amount, cat, noteCtl.text.trim(), DateTime.now().toIso8601String()));
@@ -441,43 +547,63 @@ class _MainScreenState extends State<MainScreen> {
     );
     final name = nameCtl.text.trim();
     if (ok != true || name.isEmpty) return null;
-    if (categories.any((c) => c.name.toLowerCase() == name.toLowerCase())) {
-      return categories
-          .firstWhere((c) => c.name.toLowerCase() == name.toLowerCase())
-          .name;
-    }
-    final icon = pickedIcon;
+    final existing = categories
+        .where((c) => c.name.toLowerCase() == name.toLowerCase())
+        .toList();
+    if (existing.isNotEmpty) return existing.first.name;
     setState(() => customCategories.add(Category(
-        name, icon, kNewCategoryColors[customCategories.length % 6])));
+        name, pickedIcon, kNewCategoryColors[customCategories.length % 6])));
     _save();
     return name;
   }
 
-  Future<void> _confirmReset() async {
+  Future<void> _editBudgets() async {
+    final result = await Navigator.push<Map<String, double>>(
+      context,
+      MaterialPageRoute(
+          builder: (_) =>
+              BudgetsPage(categories: categories, budgets: budgets)),
+    );
+    if (result != null) {
+      setState(() => budgets = result);
+      _save();
+    }
+  }
+
+  Future<bool> _confirm(String title, String body, String action,
+      {Color color = kDanger}) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reset month?'),
-        content: const Text('This clears the salary and every transaction.'),
+        title: Text(title),
+        content: Text(body),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('CANCEL')),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: kDanger),
+              style: FilledButton.styleFrom(backgroundColor: color),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('RESET')),
+              child: Text(action)),
         ],
       ),
     );
-    if (ok == true) {
-      setState(() {
-        salary = 0;
-        entries = [];
-        categoryFilter = 'All';
-      });
-      _save();
+    return ok == true;
+  }
+
+  Future<void> _resetMonth() async {
+    if (!await _confirm(
+        'Reset ${viewMonth.formatMonth()}?',
+        'This deletes every transaction of this month. Your salary and '
+            'budgets stay.',
+        'RESET')) {
+      return;
     }
+    setState(() {
+      entries.removeWhere(_inView);
+      categoryFilter = 'All';
+    });
+    _save();
   }
 
   void _deleteEntry(int i) {
@@ -485,13 +611,98 @@ class _MainScreenState extends State<MainScreen> {
     _save();
   }
 
+  // ------------------------------------------------- backup / restore / csv
+  String _stamp() {
+    final d = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}${two(d.month)}${two(d.day)}_${two(d.hour)}${two(d.minute)}';
+  }
+
+  Future<File> _tempFile(String name, String content) async {
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/$name');
+    await f.writeAsString(content);
+    return f;
+  }
+
+  Future<void> _backup() async {
+    try {
+      final f = await _tempFile('sahibi_backup_${_stamp()}.json',
+          const JsonEncoder.withIndent('  ').convert(_toJson()));
+      await Share.shareXFiles([XFile(f.path)],
+          subject: 'Sahibi Budget backup',
+          text: 'Save this file somewhere safe (Drive, Files, email).');
+    } catch (e) {
+      _toast('Backup failed: $e');
+    }
+  }
+
+  Future<void> _restore() async {
+    try {
+      final r = await FilePicker.platform.pickFiles(type: FileType.any);
+      final path = r?.files.single.path;
+      if (path == null) return;
+      final j = jsonDecode(await File(path).readAsString());
+      if (j is! Map || (j['entries'] is! List && j['salary'] == null)) {
+        _toast('That file is not a Sahibi Budget backup.');
+        return;
+      }
+      final n = (j['entries'] as List?)?.length ?? 0;
+      if (!await _confirm(
+          'Restore backup?',
+          'This replaces ALL current data with the backup '
+              '($n transactions).',
+          'RESTORE')) {
+        return;
+      }
+      setState(() => _applyJson(Map<String, dynamic>.from(j)));
+      await _save();
+      _toast('Backup restored.');
+    } catch (_) {
+      _toast('Could not read that file.');
+    }
+  }
+
+  String _csv(String v) => (v.contains(',') || v.contains('"') || v.contains('\n'))
+      ? '"${v.replaceAll('"', '""')}"'
+      : v;
+
+  Future<void> _exportCsv() async {
+    if (entries.isEmpty) {
+      _toast('There are no transactions to export yet.');
+      return;
+    }
+    try {
+      final sorted = [...entries]..sort((a, b) => a.date.compareTo(b.date));
+      final b = StringBuffer('\uFEFF'); // BOM so Excel reads UTF-8
+      b.writeln('Date (Shamsi),Date (Gregorian),Category,Amount,Note,Source');
+      for (final e in sorted) {
+        final d = DateTime.tryParse(e.date);
+        final sh = d == null ? '' : ShamsiDate.fromDateTime(d).formatNumeric();
+        final gr = e.date.length >= 10 ? e.date.substring(0, 10) : e.date;
+        b.writeln([
+          sh,
+          gr,
+          _csv(e.category),
+          e.amount.toStringAsFixed(2),
+          _csv(e.note),
+          e.auto ? 'Paid button' : 'Manual',
+        ].join(','));
+      }
+      final f = await _tempFile('sahibi_transactions_${_stamp()}.csv', b.toString());
+      await Share.shareXFiles([XFile(f.path)], subject: 'Sahibi Budget export');
+    } catch (e) {
+      _toast('Export failed: $e');
+    }
+  }
+
   // ---------------------------------------------------------------------- UI
   @override
   Widget build(BuildContext context) {
-    // keep original index so edit/delete hit the right entry after sorting
     final visible = <MapEntry<int, Entry>>[
       for (var i = 0; i < entries.length; i++)
-        if (categoryFilter == 'All' || entries[i].category == categoryFilter)
+        if (_inView(entries[i]) &&
+            (categoryFilter == 'All' || entries[i].category == categoryFilter))
           MapEntry(i, entries[i]),
     ]..sort((a, b) => b.value.date.compareTo(a.value.date));
 
@@ -501,12 +712,53 @@ class _MainScreenState extends State<MainScreen> {
         leading: PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert),
           onSelected: (v) {
-            if (v == 'cat') _showCategoryDialog();
-            if (v == 'reset') _confirmReset();
+            switch (v) {
+              case 'budgets':
+                _editBudgets();
+              case 'cat':
+                _showCategoryDialog();
+              case 'backup':
+                _backup();
+              case 'restore':
+                _restore();
+              case 'csv':
+                _exportCsv();
+              case 'reset':
+                _resetMonth();
+            }
           },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'cat', child: Text('Manage categories')),
-            PopupMenuItem(value: 'reset', child: Text('Reset this month')),
+            PopupMenuItem(
+                value: 'budgets',
+                child: ListTile(
+                    leading: Icon(Icons.tune), title: Text('Edit budgets'))),
+            PopupMenuItem(
+                value: 'cat',
+                child: ListTile(
+                    leading: Icon(Icons.category_outlined),
+                    title: Text('New category'))),
+            PopupMenuDivider(),
+            PopupMenuItem(
+                value: 'backup',
+                child: ListTile(
+                    leading: Icon(Icons.cloud_upload_outlined),
+                    title: Text('Backup'))),
+            PopupMenuItem(
+                value: 'restore',
+                child: ListTile(
+                    leading: Icon(Icons.settings_backup_restore),
+                    title: Text('Restore'))),
+            PopupMenuItem(
+                value: 'csv',
+                child: ListTile(
+                    leading: Icon(Icons.table_chart_outlined),
+                    title: Text('Export CSV'))),
+            PopupMenuDivider(),
+            PopupMenuItem(
+                value: 'reset',
+                child: ListTile(
+                    leading: Icon(Icons.delete_sweep_outlined, color: kDanger),
+                    title: Text('Reset this month'))),
           ],
         ),
       ),
@@ -516,6 +768,10 @@ class _MainScreenState extends State<MainScreen> {
               padding: const EdgeInsets.all(12),
               children: [
                 _salaryCard(),
+                const SizedBox(height: 10),
+                _safeCard(),
+                const SizedBox(height: 16),
+                _budgetSection(),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 52,
@@ -538,7 +794,7 @@ class _MainScreenState extends State<MainScreen> {
                     height: 120,
                     child: Center(
                       child: Text(
-                        'No transactions yet.\nTap ADD EXPENSE to begin.',
+                        'No transactions this month.\nTap ADD EXPENSE to begin.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: kTextSecondary, fontSize: 16),
                       ),
@@ -553,56 +809,276 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  // Remaining is the big number; salary sits in the small line.
   Widget _salaryCard() {
+    final neg = remaining < 0;
     return Card(
       color: kPrimary,
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
         child: Column(children: [
           Row(children: [
             IconButton(
+              tooltip: 'Set salary',
               icon: const Icon(Icons.account_balance_wallet_outlined),
               color: Colors.white,
               onPressed: _showSalaryDialog,
             ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('MONTHLY SALARY  ·  ${ShamsiDate.now().formatMonth().toUpperCase()}',
+                  Text('REMAINING  ·  ${viewMonth.formatMonth().toUpperCase()}',
                       style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 11,
-                          letterSpacing: 1.5)),
+                          letterSpacing: 1.4)),
                   const SizedBox(height: 2),
-                  Text('\$${_money.format(salary)}',
-                      style: const TextStyle(
-                          color: Colors.white,
+                  Text('${neg ? '-' : ''}\$${money(remaining.abs())}',
+                      style: TextStyle(
+                          color: neg ? const Color(0xFFFF8A80) : Colors.white,
                           fontSize: 34,
                           fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
+            IconButton(
+              tooltip: 'Previous month',
+              icon: const Icon(Icons.chevron_left),
+              color: Colors.white,
+              onPressed: () => _shiftMonth(-1),
+            ),
+            IconButton(
+              tooltip: 'Next month',
+              icon: const Icon(Icons.chevron_right),
+              color: Colors.white,
+              disabledColor: Colors.white24,
+              onPressed: isCurrentMonth ? null : () => _shiftMonth(1),
+            ),
           ]),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: Text('Remaining  \$${_money.format(remaining)}',
-                  style: TextStyle(
-                      color: remaining >= 0 ? kAccent : kDanger,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              Expanded(
+                child: Text('Salary  \$${money(salary)}',
+                    style: const TextStyle(
+                        color: kAccent,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600)),
+              ),
+              Text('Spent  \$${money(monthSpent)}',
+                  style: const TextStyle(
+                      color: Color(0xD9FFFFFF),
                       fontSize: 14,
                       fontWeight: FontWeight.w600)),
-            ),
-            Text('Spent  \$${_money.format(totalSpent)}',
-                style: const TextStyle(
-                    color: Color(0xD9FFFFFF),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600)),
-          ]),
+            ]),
+          ),
         ]),
+      ),
+    );
+  }
+
+  Widget _safeCard() {
+    IconData icon;
+    Color color;
+    String title;
+    String? sub;
+
+    if (!isCurrentMonth) {
+      final saved = remaining;
+      icon = Icons.history;
+      color = kPrimary;
+      title = saved >= 0
+          ? 'You finished ${viewMonth.monthName} with \$${money(saved)} left'
+          : 'You overspent in ${viewMonth.monthName} by \$${money(-saved)}';
+      sub = 'Closed month';
+      if (saved < 0) color = kDanger;
+    } else if (salary <= 0) {
+      icon = Icons.info_outline;
+      color = kPrimary;
+      title = 'Set your salary to see your safe daily spend';
+      sub = 'Tap the wallet icon above';
+    } else {
+      final days = daysLeft < 1 ? 1 : daysLeft;
+      final unpaid = unpaidBills;
+      final pool = remaining - unpaid;
+      if (pool > 0) {
+        icon = Icons.verified_user_outlined;
+        color = const Color(0xFF1E9E55);
+        title = 'You’re safe if you spend \$${money0(pool / days)} daily';
+        sub = '$days day${days == 1 ? '' : 's'} left in ${viewMonth.monthName}'
+            '${unpaid > 0 ? '  ·  after \$${money0(unpaid)} of unpaid bills' : ''}';
+      } else {
+        icon = Icons.warning_amber_rounded;
+        color = kDanger;
+        title = remaining <= 0
+            ? 'Warning: you’re over your salary by \$${money(-remaining)}'
+            : 'Warning: \$${money0(remaining)} left won’t cover your unpaid bills';
+        sub = unpaid > 0
+            ? '\$${money0(unpaid)} of bills still unpaid  ·  stop extra spending'
+            : 'Stop extra spending';
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withAlpha(28),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withAlpha(90)),
+      ),
+      child: Row(children: [
+        Icon(icon, color: color, size: 28),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                style: TextStyle(
+                    color: color, fontWeight: FontWeight.w700, fontSize: 14.5)),
+            if (sub != null) ...[
+              const SizedBox(height: 3),
+              Text(sub,
+                  style: const TextStyle(color: kTextSecondary, fontSize: 12.5)),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _budgetSection() {
+    final items = categories.where((c) => (budgets[c.name] ?? 0) > 0).toList();
+    final totalBudget = items.fold(0.0, (s, c) => s + budgets[c.name]!);
+    final totalSpent = items.fold(0.0, (s, c) => s + spentIn(c.name));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(
+          child: Text('Monthly budgets',
+              style: TextStyle(
+                  color: kPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+        ),
+        Text('\$${money0(totalSpent)} / \$${money0(totalBudget)}',
+            style: const TextStyle(color: kTextSecondary, fontSize: 13)),
+        IconButton(
+          tooltip: 'Edit budgets',
+          icon: const Icon(Icons.edit_outlined, size: 20, color: kPrimary),
+          onPressed: _editBudgets,
+        ),
+      ]),
+      for (final c in items) ...[
+        _budgetRow(c),
+        const SizedBox(height: 8),
+      ],
+    ]);
+  }
+
+  Widget _budgetRow(Category c) {
+    final budget = budgets[c.name]!;
+    final spent = spentIn(c.name);
+    final fixed = kFixedBills.contains(c.name);
+    final over = spent > budget;
+    final paid = fixed && spent >= budget;
+    final value = (spent / budget).clamp(0.0, 1.0).toDouble();
+    final barColor = over ? kDanger : kAccent;
+    final statusColor = over ? kDanger : (paid ? kAccent : kTextSecondary);
+    final catColor = hexColor(c.color);
+
+    final String sub = over
+        ? 'Over budget by \$${money0(spent - budget)}'
+        : paid
+            ? 'Paid  ·  \$${money0(spent)}'
+            : '\$${money0(spent)} of \$${money0(budget)}';
+
+    Widget trailing;
+    if (fixed && isCurrentMonth) {
+      trailing = paid
+          ? FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: kAccent,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: () => _togglePaid(c.name),
+              icon: const Icon(Icons.check, size: 16),
+              label: const Text('PAID'))
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: kAccent,
+                  side: const BorderSide(color: kAccent),
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 14)),
+              onPressed: () => _togglePaid(c.name),
+              child: const Text('PAID'));
+    } else {
+      trailing = Text('${(spent / budget * 100).round()}%',
+          style: TextStyle(
+              color: statusColor, fontWeight: FontWeight.bold, fontSize: 14));
+    }
+
+    return Card(
+      color: kCard,
+      elevation: 1,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+            color: over
+                ? kDanger.withAlpha(110)
+                : (paid ? kAccent.withAlpha(110) : Colors.transparent)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: isCurrentMonth ? () => _showExpenseDialog(preset: c.name) : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(children: [
+            Row(children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                    color: catColor.withAlpha(35),
+                    borderRadius: BorderRadius.circular(11)),
+                child: Icon(iconFor(c.icon), color: catColor, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(c.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(sub,
+                      style: TextStyle(color: statusColor, fontSize: 12.5)),
+                ]),
+              ),
+              trailing,
+            ]),
+            const SizedBox(height: 10),
+            _bar(value, barColor),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(double value, Color color) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        height: 9,
+        color: kTrack,
+        alignment: Alignment.centerLeft,
+        child: LayoutBuilder(
+          builder: (_, c) => AnimatedContainer(
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOut,
+            width: c.maxWidth * value,
+            color: color,
+          ),
+        ),
       ),
     );
   }
@@ -655,7 +1131,7 @@ class _MainScreenState extends State<MainScreen> {
             IconButton(
               icon: Icon(iconFor(cat.icon)),
               color: hexColor(cat.color),
-              onPressed: () => _showExpenseDialog(index),
+              onPressed: () => _showExpenseDialog(index: index),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -678,7 +1154,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
             SizedBox(
               width: 90,
-              child: Text('-\$${_money.format(e.amount)}',
+              child: Text('-\$${money(e.amount)}',
                   textAlign: TextAlign.right,
                   style: const TextStyle(
                       color: kDanger,
@@ -692,6 +1168,107 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ budgets editor
+class BudgetsPage extends StatefulWidget {
+  const BudgetsPage({super.key, required this.categories, required this.budgets});
+  final List<Category> categories;
+  final Map<String, double> budgets;
+  @override
+  State<BudgetsPage> createState() => _BudgetsPageState();
+}
+
+class _BudgetsPageState extends State<BudgetsPage> {
+  late final Map<String, TextEditingController> _ctl = {
+    for (final c in widget.categories)
+      c.name: TextEditingController(
+          text: (widget.budgets[c.name] ?? 0) > 0
+              ? widget.budgets[c.name]!.toStringAsFixed(0)
+              : ''),
+  };
+
+  @override
+  void dispose() {
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final out = <String, double>{};
+    for (final e in _ctl.entries) {
+      final v = double.tryParse(e.value.text.trim()) ?? 0;
+      if (v > 0) out[e.key] = v;
+    }
+    Navigator.pop(context, out);
+  }
+
+  void _defaults() => setState(() {
+        for (final e in _ctl.entries) {
+          final v = kDefaultBudgets[e.key];
+          e.value.text = v == null ? '' : v.toStringAsFixed(0);
+        }
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Edit budgets'),
+        actions: [
+          TextButton(
+              onPressed: _defaults,
+              child: const Text('DEFAULTS',
+                  style: TextStyle(color: Colors.white70))),
+          TextButton(
+              onPressed: _save,
+              child: const Text('SAVE',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold))),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Text(
+                'Set the monthly limit for each category. Leave empty to hide '
+                'its bar. The bar is green while you are within the limit and '
+                'turns red when you go over.',
+                style: TextStyle(color: kTextSecondary, height: 1.4)),
+          ),
+          for (final c in widget.categories)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                Icon(kIconMap[c.icon] ?? Icons.more_horiz,
+                    color: hexColor(c.color)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(c.name,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 15))),
+                SizedBox(
+                  width: 120,
+                  child: TextField(
+                    controller: _ctl[c.name],
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.right,
+                    decoration: const InputDecoration(
+                        prefixText: '\$ ',
+                        isDense: true,
+                        border: OutlineInputBorder()),
+                  ),
+                ),
+              ]),
+            ),
+        ],
       ),
     );
   }

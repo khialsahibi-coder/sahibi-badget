@@ -32,6 +32,11 @@ class ShamsiDate {
 
   /// e.g. "Azar 1405"
   String formatMonth() => '$monthName $year';
+
+  static bool isLeapYear(int y) => _jalCal(y).leap == 0;
+
+  static int daysInMonth(int y, int m) =>
+      m <= 6 ? 31 : (m <= 11 ? 30 : (isLeapYear(y) ? 30 : 29));
 }
 
 // ---- helpers (JS-style truncating division / modulo) ----
