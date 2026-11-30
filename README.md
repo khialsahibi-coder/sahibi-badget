@@ -17,3 +17,7 @@ Then set the display name in `android/app/src/main/AndroidManifest.xml`: `androi
 Dates are shown in the Solar Hijri (Shamsi/Jalali) calendar (`lib/shamsi.dart`); entries are stored with Gregorian ISO timestamps.
 
 Data is saved to `budget_data.json` (same format as the original app).
+
+## GitHub Actions
+`.github/workflows/build-apk.yml` builds a release APK on every push (download it from the run's **Artifacts**).
+Push a tag like `v1.0.0` to also attach `SahibiBudget.apk` to a GitHub Release.
